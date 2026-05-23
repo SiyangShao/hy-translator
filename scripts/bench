@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+HOST="${HY_HOST:-127.0.0.1}"
+PORT="${HY_PORT:-8080}"
+URL="http://${HOST}:${PORT}/translate"
+
+curl -sS "$URL" \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"今天天气真好。","source_lang":"Chinese","target_lang":"English","max_tokens":128}' \
+  | tee BENCHMARK.md

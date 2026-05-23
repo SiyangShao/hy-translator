@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_NAME="HY Translator"
+EXEC_NAME="HyTranslatorApp"
+BUNDLE_ID="${HY_BUNDLE_ID:-dev.local.hy-translator}"
+APP_VERSION="${HY_VERSION:-0.1.0}"
+DEST="${HY_DIST_DIR:-dist}"
+APP_BUNDLE_NAME="${HY_APP_BUNDLE_NAME:-HY Translator.app}"
+
+swift build -c release --product "$EXEC_NAME"
+scripts/install-metallib release
+
+APP="${DEST}/${APP_BUNDLE_NAME}"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+
+cp ".build/release/${EXEC_NAME}" "$APP/Contents/MacOS/${EXEC_NAME}"
+cp ".build/release/mlx.metallib" "$APP/Contents/MacOS/mlx.metallib"
+
+cat > "$APP/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
+    <key>CFBundleName</key><string>${APP_NAME}</string>
+    <key>CFBundleDisplayName</key><string>${APP_NAME}</string>
+    <key>CFBundleExecutable</key><string>${EXEC_NAME}</string>
+    <key>CFBundleVersion</key><string>${APP_VERSION}</string>
+    <key>CFBundleShortVersionString</key><string>${APP_VERSION}</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
+</dict>
+</plist>
+EOF
+
+# Best-effort icon: render "HY" via swift+AppKit, then iconutil → .icns.
+# Skipped if anything fails; macOS falls back to a generic icon.
+if command -v iconutil >/dev/null 2>&1; then
+  ICON_DIR="$(mktemp -d)"
+  export ICONSET="$ICON_DIR/icon.iconset"
+  mkdir -p "$ICONSET"
+
+  if ICONSET="$ICONSET" swift scripts/render-icon.swift >/dev/null 2>&1; then
+    if iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns" 2>/dev/null; then
+      /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$APP/Contents/Info.plist" 2>/dev/null || true
+    fi
+  fi
+  rm -rf "$ICON_DIR"
+fi
+
+echo "Built ${APP}"
+echo
+echo "Next:"
+echo "  1. Link models into the App Support dir (one-time):"
+echo "       mkdir -p \"\$HOME/Library/Application Support/hy-translator\""
+echo "       ln -sfn \"$(pwd)/.models\" \"\$HOME/Library/Application Support/hy-translator/models\""
+echo "  2. Launch: open \"${APP}\""
+echo "  3. Logs:   tail -f \"\$HOME/Library/Logs/hy-translator.log\""
+echo "  4. Stop:   pkill -f HyTranslatorApp   # or use the Stop button in the UI"

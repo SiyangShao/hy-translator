@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+MODEL_ID="${MODEL_ID:-tencent/Hy-MT2-1.8B}"
+BF16_OUT="${BF16_OUT:-.models/hy-mt2-1.8b-bf16}"
+Q4_OUT="${Q4_OUT:-.models/hy-mt2-1.8b-4bit}"
+
+uv venv
+uv pip install --upgrade "mlx-lm>=0.28.0" huggingface_hub
+
+uv run python -m mlx_lm.convert --hf-path "$MODEL_ID" --mlx-path "$BF16_OUT"
+uv run python -m mlx_lm.convert --hf-path "$MODEL_ID" --mlx-path "$Q4_OUT" -q --q-bits 4 --q-group-size 64
+
+echo "Prepared:"
+echo "  BF16: $BF16_OUT"
+echo "  4bit: $Q4_OUT"

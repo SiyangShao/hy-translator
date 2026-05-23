@@ -1,0 +1,9 @@
+.build/
+.swiftpm/
+.models/
+.venv/
+.claude/
+dist/
+BENCHMARK.md
+*.log
+.DS_Store

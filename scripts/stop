@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+pkill -f ".build/.*/hy-translator" || true
+pkill -f "hy-translator.app/Contents/MacOS/hy-translator" || true
